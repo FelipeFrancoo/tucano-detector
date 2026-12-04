@@ -1,0 +1,11 @@
+slug,secao,palavras,palavras_por_sentenca,perplexidade,burstiness,n_sentencas,n_tokens,n_descartadas,ppl_sent_mediana,ppl_sent_q1,ppl_sent_q3,ppl_sent_min,ppl_sent_max,razao_outlier,burst_sem_maior,queda_pct,alerta
+00_resumo,Resumo,364,33.1,51.9087,52.4282,11,464,0,41.3486,31.0964,57.2807,15.7153,203.8444,4.93,27.6851,47.2,
+01_introducao,Cap. 1 — Introdução,831,37.8,36.0362,27.8315,22,1023,0,37.7361,26.3304,50.6202,13.885,136.9081,3.63,19.2678,30.8,
+02_referencial,Cap. 2 — Referencial Teórico,2442,28.4,62.64,57.6553,86,3253,0,56.5944,40.9168,81.0332,14.5026,384.9702,6.8,46.9795,18.5,
+03_relacionados,Cap. 3 — Trabalhos relacionados,494,38.0,42.5781,28.3889,13,629,0,37.534,31.283,69.4145,26.444,131.7048,3.51,16.3775,42.3,
+04_metodologia,Cap. 4 — Metodologia,4931,29.9,69.7826,96.1022,165,6414,0,63.3718,46.8666,84.063,7.599,993.3215,15.67,64.7807,32.6,SIM
+05_implementacao,Cap. 5 — Implementação,1726,29.8,80.0334,149.3072,58,2570,0,72.0033,47.1197,122.4506,26.04,1031.9039,14.33,88.3663,40.8,SIM
+06_experimentos,Cap. 6 — Resultados e Discussão,2785,24.9,88.4934,63.3449,112,3621,0,83.312,51.1026,127.5005,18.0377,425.5057,5.11,55.3936,12.6,
+07_conclusao,Cap. 7 — Conclusão e Trabalhos Futuros,1406,28.1,77.1953,62.1135,50,1855,0,65.9256,53.2854,91.3479,15.9492,390.6036,5.92,44.7006,28.0,
+98_tcc_capitulos_1_a_7,TCC Completo (Caps. 1 a 7),14615,28.9,71.4856,88.0634,506,19365,0,64.1131,43.492,98.7347,7.599,1031.9039,16.1,77.4273,12.1,SIM
+99_tcc_com_resumo,TCC Completo (Resumo + Caps. 1 a 7),14979,29.0,71.0275,87.5329,517,19829,0,63.8781,43.2047,98.4344,7.599,1031.9039,16.15,77.0537,12.0,SIM

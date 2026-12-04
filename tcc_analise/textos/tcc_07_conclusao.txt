@@ -1,0 +1,47 @@
+Este trabalho investigou se as métricas de perplexidade e burstiness, calculadas por um modelo de linguagem treinado nativamente em português, o Tucano, são capazes de distinguir textos acadêmicos gerados por IA de textos de autoria humana. Para isso, construiu-se um corpus controlado de 300 seções de Introdução de artigos de Computação: 150 de autoria humana, extraídas de anais de eventos da SBC publicados entre 2016 e 2021, e 150 geradas pelo Gemini, pelo ChatGPT e pelo Claude, 50 por modelo, a partir de um prompt idêntico. Desenvolveu-se uma interface computacional para a extração sistemática das métricas, e os resultados foram analisados pela comparação das distribuições das métricas e pela contagem de acertos e erros de valores de corte.
+
+A hipótese de que textos gerados por IA apresentam perplexidade e burstiness menores que textos humanos não se confirmou. Apenas o burstiness do Gemini foi na direção prevista, menor que o humano. A perplexidade do Gemini ficou praticamente igual à humana, e as perplexidades do ChatGPT e do Claude foram bem maiores (medianas de 58,4 e 46,0, contra 33,7 nos textos humanos). Reunidos os três geradores, os textos de IA tiveram perplexidade maior que os humanos, e o burstiness separou mal as classes. A regra clássica da literatura, que toma o texto de baixa perplexidade como suspeito, não superou o acaso para o ChatGPT, para o Claude nem para o conjunto dos geradores.
+
+Como visto no Capítulo 6, as métricas variaram mais entre os geradores do que entre texto humano e texto de IA. Cada gerador ocupa uma região própria da escala, os geradores se separam entre si melhor do que se separam do texto humano, e um limiar calibrado em um modelo falha, ou se inverte, quando aplicado a outro. Conhecido o gerador e calibrado o limiar para ele, a separação pode ser alta (acurácia balanceada de 0,92 para a perplexidade do ChatGPT, com a regra invertida), mas essa condição não se verifica no uso real de um detector. O que os três geradores têm em comum é a homogeneidade da extensão dos textos e a repetição de fórmulas, características que a perplexidade e o burstiness, calculados texto a texto, não capturam. Respondendo à pergunta de pesquisa, essas métricas não distinguem de forma confiável textos acadêmicos em português brasileiro gerados por IA de textos humanos e, em contexto acadêmico, não sustentam isoladamente uma acusação de autoria.
+
+As contribuições do trabalho são: (i) uma linha de base documentada do comportamento da perplexidade e do burstiness em textos acadêmicos em português brasileiro, medidos por um modelo nativo do idioma, com valores separados por modelo gerador; (ii) um corpus controlado de 300 textos, com procedência documentada dos textos humanos e scripts de geração reprodutíveis, incluindo o prompt e o mecanismo de variação de propostas; (iii) uma interface computacional reutilizável para o cálculo das métricas, acompanhada de um procedimento de diagnóstico da segmentação; e (iv) evidência metodológica de que estudos com um único modelo gerador podem atribuir à "IA" o que é característica de um modelo específico.
+
+A seguir são apresentadas as limitações do trabalho. Algumas vêm da forma como o estudo foi planejado e outras apareceram durante a análise dos resultados.
+
+Gênero textual único: O corpus é composto exclusivamente por seções de Introdução de artigos de anais de eventos. A restrição é deliberada, pois controlar o gênero é condição para atribuir as diferenças observadas à autoria, mas impede generalizar os limiares obtidos para outros gêneros acadêmicos, como dissertações, relatórios técnicos ou respostas discursivas de avaliação.
+
+Assimetria de pré-processamento entre as classes: Somente os textos humanos passam por extração a partir de PDF, com remoção de citações e de elementos não textuais. A assimetria foi mitigada pelas proibições correspondentes no prompt de geração, mas não pode ser inteiramente eliminada, e a análise de uma variante do corpus humano com citações preservadas, que quantificaria esse efeito, não foi realizada.
+
+Possível presença dos textos humanos no treinamento do avaliador: Os textos humanos foram publicados na web entre 2016 e 2021, e o corpus de pré-treinamento do Tucano é composto majoritariamente de texto coletado da web. Se parte deles foi vista no treinamento, sua perplexidade estaria artificialmente baixa, o que ampliaria a diferença observada em relação ao ChatGPT e ao Claude. Essa possibilidade não pode ser descartada com os dados disponíveis.
+
+Confundidor de comprimento de sentença: A extensão média das sentenças difere entre as origens, e sentenças mais curtas tendem a apresentar perplexidade mais alta. A comparação com textos humanos de frases do mesmo tamanho indica que isso não explica a perplexidade elevada do ChatGPT e do Claude, mas o efeito não foi controlado de forma sistemática.
+
+Análise descritiva: As comparações entre os grupos são feitas por medianas, gráficos e contagens de acertos e erros, sem teste estatístico formal. As diferenças grandes, como as de perplexidade do ChatGPT e do Claude, aparecem com clareza nesses resultados; as pequenas, como as de burstiness do Gemini e do Claude em relação ao humano, devem ser lidas com cautela.
+
+Uma configuração por gerador: Cada gerador está representado por 50 textos, produzidos por uma única versão do modelo, com um único prompt e com temperatura fixa. As conclusões sobre cada gerador valem para essa configuração; outros prompts, versões ou parâmetros de geração podem deslocar as métricas.
+
+Composição do corpus humano: Os textos humanos provêm de seis eventos, com predominância do ENIAC, e restringem-se ao período de 2016 a 2021. O tema Engenharia de Software provém predominantemente do SBQS, em edições de 2016 e 2017, por indisponibilidade de artigos técnicos em português nas edições posteriores. Além disso, a faixa de extensão aceita na geração (250 a 430 palavras) cobre 148 dos 150 textos humanos, mas os textos sintéticos ficaram, em média, mais longos e muito mais homogêneos que os humanos.
+
+Instrumento de medição único: Todas as métricas são calculadas com uma única variante do Tucano (1,1B de parâmetros). Com esse desenho, não é possível separar o que é propriedade do texto gerado do que é propriedade da relação entre cada gerador e o modelo avaliador.
+
+Ausência de comparação direta com métodos recentes: O trabalho avalia a formulação clássica de perplexidade e burstiness, sem implementar métodos mais recentes como Fast-DetectGPT e Binoculars, discutidos na Seção 2.3.
+
+Modelos geradores como alvo móvel: As versões dos modelos comerciais utilizadas na geração são substituídas periodicamente pelos provedores, e a geração por amostragem estocástica não é reproduzível bit a bit. Por esse motivo, o corpus sintético é disponibilizado integralmente como artefato da pesquisa.
+
+Como direções de continuidade, destacam-se.
+
+Verificar se os textos humanos do corpus fazem parte do corpus de pré-treinamento do Tucano. Como o GigaVerbo é aberto, é possível buscar diretamente as sentenças dos 150 textos e comparar a perplexidade dos textos presentes e ausentes; alternativamente, podem-se usar textos humanos inéditos, produzidos em condições controladas. Textos publicados após 2022 não resolvem a questão, pois perdem a garantia de autoria humana que motivou o recorte temporal do corpus.
+
+Repetir a medição com outros modelos avaliadores, como as demais variantes do Tucano (de 160M a 2,4B de parâmetros), os modelos do Tucano 2 e modelos multilíngues abertos, para separar o efeito do texto do efeito da relação entre gerador e avaliador. A comparação entre o Tucano2-0.6B-Base, treinado do zero, e as variantes derivadas do Qwen3 permitiria separar o efeito do idioma de treinamento do efeito do porte do modelo avaliador.
+
+Comparar a formulação clássica adotada neste trabalho com métodos mais recentes discutidos na Seção 2.3. O Binoculars, em particular, não usa a perplexidade de forma absoluta, mas relativa a uma perplexidade cruzada entre dois modelos, o que pode atenuar a dependência em relação a um único avaliador observada neste trabalho.
+
+Complementar a análise descritiva com testes estatísticos formais e com medidas de separação independentes de um corte específico, como a curva ROC, para quantificar a confiança nas diferenças observadas.
+
+Investigar como sinal de detecção as características que os três geradores compartilham, como a homogeneidade de extensão e a recorrência de fórmulas, que não dependem da direção da perplexidade.
+
+Ampliar o corpus para outros modelos geradores, outros prompts e outros gêneros textuais acadêmicos (dissertações, teses, artigos completos), além das seções de Introdução de artigos de anais de eventos.
+
+Avaliar a robustez das métricas frente a textos gerados por IA que passaram por reescrita humana posterior (paráfrase), cenário identificado como desafiador por Weber-Wulff et al. (2023).
+
+Analisar a variante do corpus humano com citações preservadas, para quantificar o efeito da extração sobre a perplexidade da classe humana.

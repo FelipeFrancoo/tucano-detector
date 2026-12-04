@@ -1,0 +1,65 @@
+Este capítulo descreve a ferramenta computacional desenvolvida para operacionalizar as definições do Capítulo 4: o acesso local ao modelo avaliador, a arquitetura da interface de cálculo das métricas e o código correspondente, o tratamento da segmentação de sentenças, a validação do instrumento de medição e as condições de reprodutibilidade.
+
+Como o modelo precisa ser executado localmente (Seção 4.3), há duas formas de carregá-lo em um computador pessoal.
+
+Via biblioteca de programação (transformers, da Hugging Face): É o caminho adotado neste trabalho. Com um script Python de poucas linhas, o modelo é baixado automaticamente do Hugging Face Hub na primeira execução (e armazenado em cache local nas execuções seguintes) e carregado em memória com as classes AutoModelForCausalLM e AutoTokenizer, como descrito na Seção 5.2. Essa é a via necessária para este trabalho porque permite acesso programático direto aos logits e às probabilidades internas do modelo, não apenas ao texto de saída, é o único dos dois caminhos que expõe os números necessários para calcular perplexidade e burstiness.
+
+Via aplicativo de execução local (por exemplo, o Ollama): O Ollama é um software gratuito e de código aberto que empacota o processo de baixar, carregar e conversar com modelos de linguagem em uma interface simplificada de linha de comando (e, opcionalmente, uma interface gráfica de chat). Após instalado, basta um comando (por exemplo, ollama run nome-do-modelo) para baixar o modelo e abrir uma sessão de conversa direta com ele no terminal, sem necessidade de escrever código. O Ollama é adequado para explorar um modelo interativamente e validar seu comportamento qualitativo, mas, por operar como uma camada de mais alto nível voltada para geração de texto conversacional, não expõe de forma direta e conveniente os logits brutos por token necessários para o cálculo das métricas deste trabalho, por isso ele não é utilizado na interface de cálculo (Seção 5.2), ainda que seja uma ferramenta legítima e útil para inspeção exploratória do modelo antes da implementação definitiva.
+
+Em ambos os casos, o processo elimina qualquer dependência de conexão com a internet ou de chaves de API após o download inicial dos pesos, o que garante a reprodutibilidade e o controle experimental exigidos por este trabalho: a mesma versão do Tucano, com os mesmos pesos, pode ser reexecutada a qualquer momento, produzindo os mesmos valores de perplexidade para um dado texto.
+
+Para que as métricas sejam calculadas de forma sistemática e reprodutível sobre todo o corpus, foi projetada uma interface computacional dedicada, organizada em três camadas: modelo, cálculo e interface.
+
+O Tucano (variante de 1,1B de parâmetros) é carregado por meio da biblioteca transformers da Hugging Face, em modo de modelo de linguagem causal (AutoModel For Causal LM), acompanhado de seu tokenizador nativo (AutoTokenizer). A seleção de dispositivo é automática, na ordem GPU via CUDA (Compute Unified Device Architecture, plataforma de computação da NVIDIA), GPU via Metal Performance Shaders (mps, em Macs com chip Apple Silicon) e, por fim, a unidade central de processamento (CPU). eginlstlisting[language=Python, caption=Carregamento do modelo e seleção automática de dispositivo (metrics.py), label=lst:device] self.device = device or ( "cuda" if torch.cuda.is_available else "mps" if torch.backends.mps.is_available else "cpu" ) self.tokenizer = AutoTokenizer.from_pretrained(model_id) self.model = AutoModelForCausalLM.from_pretrained( model_id, torch_dtype=torch.float32, ).to(self.device) self.model.eval lstlisting.
+
+O modelo é carregado em precisão float32; em GPUs com pouca memória, a mesma linha permite trocar para float16 sem alterar o restante da lógica. Para a variante de 1,1B de parâmetros, uma GPU com pelo menos 6–8 GB de VRAM é suficiente em float32; na ausência de GPU, a ferramenta roda em CPU, de forma mais lenta, mas funcional para lotes pequenos de validação. As versões mínimas das principais bibliotecas utilizadas estão na Tabela 5.
+
+Este módulo implementa a definição operacional da Seção 4.4: recebe um texto bruto e realiza as seguintes etapas, na ordem.
+
+Segmentação em sentenças, adequada ao português (via spaCy, modelo pt_core_news_sm), com as duas correções descritas na Seção 5.2.3 e descarte de fragmentos com menos de cinco tokens.
+
+Tokenização de cada sentença com o tokenizador do Tucano.
+
+Forward pass de cada sentença pelo modelo, obtendo os logits em cada posição da sequência.
+
+Extração da log-probabilidade do token efetivamente observado em cada posição, condicionada aos tokens anteriores (softmax dos logits seguido da leitura da probabilidade do token real).
+
+Cálculo da perplexidade por sentença, conforme a Equação 1 do Capítulo 2.
+
+Agregação: a perplexidade do texto completo não é a média direta das perplexidades de suas sentenças, o que distorceria o resultado, já que a perplexidade é uma medida exponencial. Em vez disso, toma-se o logaritmo da perplexidade de cada sentença, calcula-se a média ponderada pelo número de tokens, e só então essa média é revertida para a escala de perplexidade (exponencial); o burstiness do texto é o desvio-padrão das perplexidades sentença a sentença (Equação 2).
+
+Os itens 3 a 5 dessa lista são resolvidos por uma única chamada à biblioteca transformers: passar os mesmos input_ids como entrada e como labels faz o modelo calcular diretamente a entropia cruzada média por token, que é a log-verossimilhança negativa média que a Equação 1 usa.
+
+A forma de agregação do item 6 decorre da desigualdade de Jensen: a média das perplexidades já exponenciadas de cada sentença seria sempre maior ou igual à perplexidade agregada corretamente, o que superestimaria sistematicamente o resultado. O trecho abaixo implementa o item 6. eginlstlisting[language=Python, caption=Agregação da perplexidade do texto e cálculo do burstiness (metrics.py), label=lst:aggregacao] total_tokens = sum(sent_weights) weighted_nll = sum( math.log(p) * w for p, w in zip(sent_ppls, sent_weights) ) / total_tokens text_ppl = math.exp(weighted_nll).
+
+burstiness = statistics.pstdev(sent_ppls) if len(sent_ppls) > 1 else 0.0 lstlisting.
+
+Esse módulo é o mesmo, sem qualquer distinção, para textos humanos e para textos gerados por IA, o que é essencial para que diferenças observadas nas métricas reflitam a origem do texto e não inconsistências de processamento.
+
+Como o burstiness é, por definição, o desvio-padrão das perplexidades calculadas sentença a sentença, a métrica é diretamente dependente da qualidade da segmentação: um corte indevido produz um fragmento sem contexto sintático, ao qual o modelo atribui perplexidade muito alta, inflando o desvio-padrão de um texto que não apresenta variação estilística correspondente. O segmentador do spaCy, em sua configuração padrão, apresenta dois comportamentos que produzem esse efeito.
+
+O primeiro é a abertura de sentença logo após abreviações e após dois-pontos. Construções como "Neste sentido, Araújo et al. propuseram…" eram divididas no ponto final de "al.", gerando o fragmento "Neste sentido, Araújo et al.". A correção consiste em um componente adicional do pipeline do spaCy, executado antes do parser, que proíbe o início de sentença imediatamente após um conjunto fechado de abreviações e após dois-pontos. Um detalhe de implementação é relevante para reprodução: o tokenizador do spaCy separa o ponto final da abreviação em dois tokens distintos, de modo que o bloqueio precisa ser aplicado ao token seguinte à pontuação, e não ao imediatamente posterior à abreviação.
+
+O segundo comportamento é a abertura de sentença no meio de um período, sem qualquer sinal de pontuação. O período "O Problema p-hub Centro (pHCP) é um problema de localização de p hubs…" era dividido após "p-hub", produzindo o fragmento "O Problema p-hub", ao qual o Tucano atribuiu perplexidade de 3.192,91. Sozinho, esse valor elevava o burstiness daquele texto a 805,59, contra uma mediana de 20,53 no restante do corpus. A correção é uma regra de pós-processamento: um trecho que não termina em ponto final, ponto de exclamação ou ponto de interrogação não constitui uma sentença e é reunido ao trecho seguinte.
+
+As duas correções foram feitas no código que lê os textos, e não nos textos: nenhum caractere do material analisado é modificado, e o mesmo módulo é aplicado, sem distinção, às duas classes do corpus. Na verificação conduzida sobre o corpus, cerca de um em cada cinco textos continha fragmentos dessa natureza.
+
+A camada de interface é o componente que operacionaliza o uso do módulo de cálculo sobre o corpus completo. Foram implementadas duas interfaces concretas, ambas construídas sobre o mesmo módulo de cálculo (metrics.py), sem duplicar nenhuma lógica.
+
+batch_analyze.py (linha de comando): caminho principal para processar o corpus completo. Recebe uma pasta com arquivos.txt, infere a origem de cada texto pelo prefixo do nome do arquivo (por exemplo, chatgpt_001.txt para origem chatgpt), aplica a camada de cálculo a cada um e exporta uma tabela no formato CSV (Comma-Separated Values) com identificador, origem, perplexidade, burstiness, número de sentenças e número de tokens. eginlstlisting[language=bash, caption=Uso da interface de linha de comando, label=lst:cli] python batch_analyze.py –input corpus/ –output resultados.csv lstlisting.
+
+app.py (interface visual, Streamlit): voltada à inspeção exploratória, com duas abas: análise de um texto único (mostrando a perplexidade por sentença) e análise de um lote de arquivos (tabela comparativa, box-plot por grupo e o mesmo CSV consolidado, disponível para download direto na tela).
+
+A Figura 1 ilustra o fluxo completo, do texto bruto à análise estatística.
+
+Antes do cálculo definitivo das métricas, todos os textos passaram por um diagnóstico, implementado no script diagnostico_burstiness.py. Ele verifica se o burstiness de algum texto está sendo determinado por uma única sentença fora do padrão, em vez de refletir a variação do texto como um todo. Um texto é sinalizado quando a perplexidade de sua sentença mais alta é mais de dez vezes maior que a mediana das sentenças do mesmo texto.
+
+Os principais resultados do diagnóstico foram.
+
+Correção da extração: Os textos humanos sinalizados revelaram falhas de segmentação (Seção 5.2.3) e defeitos na extração dos PDFs, como números de página, rodapés e cabeçalhos misturados ao texto, legendas removidas indevidamente e sobrenomes soltos após a remoção de citações. As regras foram corrigidas, e os textos, extraídos novamente.
+
+Corpus humano: Após as correções, resta um único texto humano sinalizado. Sua sentença mais alta é curta, correta e usa vocabulário pouco frequente, o que é variação real de escrita; por isso o texto foi mantido, já que excluí-lo reduziria artificialmente a diferença entre os grupos.
+
+Corpus sintético: Nenhum dos 150 textos gerados foi sinalizado, e nenhum fragmento precisou ser descartado.
+
+Para garantir reprodutibilidade, o cálculo das métricas é determinístico dado o mesmo checkpoint e as mesmas versões; a geração dos textos sintéticos, por depender de amostragem estocástica em APIs de terceiros, não é reprodutível bit a bit, razão pela qual o corpus gerado é disponibilizado integralmente como artefato. A versão exata do modelo Tucano, das bibliotecas (Tabela 5) e do ambiente de execução é documentada no repositório do projeto, disponível em https://github.com/FelipeFrancoo/tucano-detector.
